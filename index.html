@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Development Heat Questionnaire — a short self-scoring quiz with printable results." />
+  <title>Development Heat Questionnaire</title>
+
+  <!-- Tailwind via CDN (ok for small demos / GitHub Pages) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 + ReactDOM (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel (to run JSX in-browser). For production you’d normally prebuild, but this keeps it to ONE file. -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useMemo, useState } = React;
+
+    // Lightweight inline SVG icons (avoids external icon dependencies).
+    const IconChevronRight = ({ className = "" }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    );
+
+    const IconChevronLeft = ({ className = "" }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    );
+
+    const IconDownload = ({ className = "" }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+        <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M5 21h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>
+    );
+
+    function DevelopmentHeatQuiz() {
+      const [currentScreen, setCurrentScreen] = useState(0);
+      const [responses, setResponses] = useState({}); // { [questionIndex]: 1..5 }
+
+      const questions = useMemo(() => ([
+        "Success or failure are both possible, visible, and matter.",
+        "Requires stepping up and taking charge.",
+        "Involves working with new or many different people.",
+        "Brings high personal pressure (deadlines, stakes, scope, travel, long hours).",
+        "Requires influence without authority (peers, partners, customers, politics).",
+        "Demands variety or something very different from past experience.",
+        "Work is closely watched by people whose opinions count.",
+        "Involves building from scratch or turning around something in trouble.",
+        "Requires big intellectual/strategic problem-solving with little or no precedent.",
+        "Involves working with a significant boss (e.g., supportive/not supportive, positive/negative example, conflicts, etc.).",
+        "Something important is missing (resources, support, skills, credibility)."
+      ]), []);
+
+      const scaleLabels = useMemo(() => ([
+        "Little challenge when compared to other jobs/tasks",
+        "Some challenge when compared to other jobs/tasks",
+        "Challenge about like most other jobs/tasks",
+        "More challenging than other jobs/tasks",
+        "Much more challenging than other jobs/tasks"
+      ]), []);
+
+      const handleResponse = (questionIndex, value) => {
+        setResponses(prev => ({ ...prev, [questionIndex]: value }));
+      };
+
+      const calculateScore = () => {
+        const vals = Object.values(responses);
+        return vals.reduce((sum, val) => sum + Number(val || 0), 0);
+      };
+
+      const getScoreInterpretation = (score) => {
+        if (score >= 45) return { text: "Very developmental", color: "text-green-700", bg: "bg-green-50" };
+        if (score >= 35) return { text: "Developmental", color: "text-blue-700", bg: "bg-blue-50" };
+        if (score >= 21) return { text: "Getting stale?", color: "text-amber-700", bg: "bg-amber-50" };
+        return { text: "Retired but still come to work?", color: "text-red-700", bg: "bg-red-50" };
+      };
+
+      const canProceed = () => {
+        if (currentScreen === 0) return true;
+        if (currentScreen <= questions.length) {
+          return responses[currentScreen - 1] !== undefined;
+        }
+        return true;
+      };
+
+      const IntroScreen = () => (
+        <div className="max-w-2xl mx-auto p-8">
+          <h1 className="text-3xl font-bold text-gray-800 mb-6">Development Heat Questionnaire</h1>
+          <div className="space-y-4 text-gray-700 leading-relaxed">
+            <p>Welcome to the Development Heat questionnaire!</p>
+            <p>
+              Think of a role that you know well. It could be your own job right now, or one you would like to get as the next step.
+              Or you may think of a role for one of your team members.
+            </p>
+            <p>
+              On the following screens, you will see 11 statements. Rate them according to the degree of challenge that the incumbent
+              in that role is facing / would face.
+            </p>
+            <p className="font-semibold">You will see the score at the end.</p>
+
+            <div className="mt-6 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+              <div className="font-semibold text-gray-800 mb-2">Privacy note</div>
+              <p>
+                This quiz runs entirely in your browser. Your answers are not sent anywhere.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+
+      const QuestionScreen = ({ questionIndex }) => (
+        <div className="max-w-3xl mx-auto p-8">
+          <div className="mb-6">
+            <div className="text-sm text-gray-500 mb-2">
+              Question {questionIndex + 1} of {questions.length}
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2" aria-hidden="true">
+              <div
+                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${((questionIndex + 1) / questions.length) * 100}%` }}
+              />
+            </div>
+          </div>
+
+          <p className="text-2xl font-bold text-gray-800 mb-8">
+            {questions[questionIndex]}
+          </p>
+
+          <div className="space-y-3" role="radiogroup" aria-label={`Question ${questionIndex + 1}`}>
+            {[1, 2, 3, 4, 5].map((value) => {
+              const selected = responses[questionIndex] === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => handleResponse(questionIndex, value)}
+                  className={
+                    "w-full p-4 text-left rounded-lg border-2 transition-all " +
+                    (selected ? "border-blue-600 bg-blue-50" : "border-gray-200 bg-white hover:border-gray-300")
+                  }
+                  aria-pressed={selected}
+                >
+                  <div className="flex items-start">
+                    <span className={"font-bold mr-3 " + (selected ? "text-blue-600" : "text-gray-400")}>
+                      {value}
+                    </span>
+                    <span className={selected ? "text-gray-800" : "text-gray-600"}>
+                      {scaleLabels[value - 1]}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+
+      const handleDownloadPDF = () => {
+        const score = calculateScore();
+        const interpretation = getScoreInterpretation(score);
+
+        const scoredQuestions = questions.map((question, index) => ({
+          question,
+          score: responses[index] || 0
+        }));
+
+        const printContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Development Heat Questionnaire Results</title>
+  <meta charset="UTF-8" />
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 820px; margin: 40px auto; padding: 20px; color: #333; }
+    h1 { color: #1e40af; border-bottom: 3px solid #1e40af; padding-bottom: 10px; }
+    h2 { color: #374151; margin-top: 30px; }
+    .score-box { background: #f3f4f6; border-left: 5px solid #1e40af; padding: 20px; margin: 20px 0; }
+    .total-score { font-size: 48px; font-weight: bold; text-align: center; margin: 10px 0; }
+    .interpretation { font-size: 24px; font-weight: bold; text-align: center; color: #1e40af; }
+    .question-item { padding: 15px; margin: 10px 0; border: 1px solid #e5e7eb; border-radius: 6px; display: flex; justify-content: space-between; gap: 18px; }
+    .low-score { background: #fef3c7; border: 2px solid #f59e0b; }
+    .score-number { font-size: 22px; font-weight: bold; min-width: 36px; text-align: center; }
+    .reflection-box { background: #dbeafe; padding: 18px; border-radius: 6px; margin: 20px 0; }
+    .interpretation-guide { background: #f9fafb; padding: 14px 16px; border-radius: 6px; margin: 20px 0; }
+    .footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280; }
+    .footer a { color: #2563eb; text-decoration: underline; font-weight: bold; }
+    @media print { body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  <h1>Development Heat Questionnaire Results</h1>
+
+  <div class="score-box">
+    <div class="total-score">${score}</div>
+    <div class="interpretation">${interpretation.text}</div>
+  </div>
+
+  <div class="interpretation-guide">
+    <h2>Score Interpretation</h2>
+    <ul>
+      <li><strong>45-55</strong> = Very developmental</li>
+      <li><strong>35-44</strong> = Developmental</li>
+      <li><strong>21-34</strong> = Getting stale?</li>
+      <li><strong>&lt;20</strong> = Retired but still come to work?</li>
+    </ul>
+  </div>
+
+  <h2>Your Detailed Scores</h2>
+  ${scoredQuestions.map((item, idx) => `
+    <div class="question-item ${item.score <= 2 ? "low-score" : ""}">
+      <div style="flex: 1;">${idx + 1}. ${item.question}</div>
+      <div class="score-number">${item.score}</div>
+    </div>
+  `).join("")}
+
+  ${scoredQuestions.some(item => item.score <= 2) ? `
+    <div class="interpretation-guide" style="background: #fef3c7; border-left: 4px solid #f59e0b;">
+      <h3>Areas with Lower Development Challenge</h3>
+      <p>
+        The highlighted items scored 2 or below, indicating areas where the role could be enhanced to increase developmental heat.
+        Consider these when reflecting on potential modifications.
+      </p>
+    </div>
+  ` : ""}
+
+  <div class="reflection-box">
+    <h2>Questions for Reflection</h2>
+    <ul>
+      <li>What does the score mean?</li>
+      <li>Which aspects of the role can be modified to increase the developmental heat?</li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    <p style="font-style: italic;">
+      Created by Sergey Gorbatov &amp; Angela Lane by adapting
+      <em>Eighty-Eight Assignments for Development in Place: Enhancing the Developmental Challenge of existing jobs</em>
+      by Michael M. Lombardo and Robert W. Eichinger.
+    </p>
+    <p style="margin-top: 12px;">
+      For more insights visit <a href="https://www.theedgeyouneed.com" target="_blank" rel="noreferrer">theedgeyouneed.com</a>
+    </p>
+  </div>
+</body>
+</html>
+        `;
+
+        const printWindow = window.open("", "_blank", "noopener,noreferrer");
+        if (printWindow) {
+          printWindow.document.write(printContent);
+          printWindow.document.close();
+          setTimeout(() => printWindow.print(), 250);
+        } else {
+          alert("Pop-up blocked. Please allow pop-ups to print/download the results.");
+        }
+      };
+
+      const ResultsScreen = () => {
+        const score = calculateScore();
+        const interpretation = getScoreInterpretation(score);
+
+        const scoredQuestions = questions.map((question, index) => ({
+          question,
+          score: responses[index] || 0,
+          index
+        }));
+
+        const lowestScores = scoredQuestions.filter(item => item.score <= 2);
+
+        return (
+          <div className="max-w-2xl mx-auto p-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-8">
+              <h2 className="text-3xl font-bold text-gray-800">Your Results</h2>
+              <button
+                type="button"
+                onClick={handleDownloadPDF}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                <IconDownload className="w-5 h-5" />
+                Print / Save as PDF
+              </button>
+            </div>
+
+            <div className={`${interpretation.bg} rounded-lg p-8 mb-8 text-center`}>
+              <div className="text-6xl font-bold text-gray-800 mb-4">{score}</div>
+              <div className={`text-2xl font-semibold ${interpretation.color}`}>
+                {interpretation.text}
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-lg p-6 mb-8">
+              <h3 className="font-semibold text-gray-800 mb-3">Score Interpretation</h3>
+              <ul className="space-y-2 text-gray-700">
+                <li><span className="font-medium">45-55</span> = Very developmental</li>
+                <li><span className="font-medium">35-44</span> = Developmental</li>
+                <li><span className="font-medium">21-34</span> = Getting stale?</li>
+                <li><span className="font-medium">&lt;20</span> = Retired but still come to work?</li>
+              </ul>
+            </div>
+
+            <div className="mb-8">
+              <h3 className="font-semibold text-gray-800 mb-4">Your Detailed Scores</h3>
+              <div className="space-y-3">
+                {scoredQuestions.map((item) => {
+                  const isLow = item.score <= 2;
+                  return (
+                    <div
+                      key={item.index}
+                      className={
+                        "p-4 rounded-lg border-2 " +
+                        (isLow ? "border-amber-400 bg-amber-50" : "border-gray-200 bg-white")
+                      }
+                    >
+                      <div className="flex justify-between items-start gap-4">
+                        <p className="text-gray-700 flex-1">{item.question}</p>
+                        <div className="flex flex-col items-center min-w-[60px]">
+                          <span className={"text-2xl font-bold " + (isLow ? "text-amber-700" : "text-gray-800")}>
+                            {item.score}
+                          </span>
+                          {isLow && (
+                            <span className="text-xs text-amber-700 font-medium mt-1">Low challenge</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {lowestScores.length > 0 && (
+              <div className="bg-amber-50 border-2 border-amber-400 rounded-lg p-6 mb-8">
+                <h3 className="font-semibold text-gray-800 mb-3">Areas with Lower Development Challenge</h3>
+                <p className="text-gray-700">
+                  The highlighted items scored 2 or below, indicating areas where the role could be enhanced to increase developmental heat.
+                  Consider these when reflecting on potential modifications.
+                </p>
+              </div>
+            )}
+
+            <div className="bg-blue-50 rounded-lg p-6 mb-6">
+              <h3 className="font-semibold text-gray-800 mb-4">Questions for Reflection</h3>
+              <ul className="space-y-3 text-gray-700">
+                <li className="flex"><span className="mr-2">•</span><span>What does the score mean?</span></li>
+                <li className="flex"><span className="mr-2">•</span><span>Which aspects of the role can be modified to increase the developmental heat?</span></li>
+              </ul>
+            </div>
+
+            <p className="text-sm text-gray-500 italic">
+              Created by Sergey Gorbatov &amp; Angela Lane by adapting <em>Eighty-Eight Assignments for Development in Place: Enhancing the Developmental Challenge of existing jobs</em> by Michael M. Lombardo and Robert W. Eichinger.
+            </p>
+            <p className="text-sm text-gray-700 mt-3">
+              For more insights visit{" "}
+              <a
+                href="https://www.theedgeyouneed.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-700 hover:text-blue-900 underline font-semibold"
+              >
+                theedgeyouneed.com
+              </a>
+            </p>
+
+            <div className="mt-8 flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={() => { setResponses({}); setCurrentScreen(0); }}
+                className="px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700"
+              >
+                Start over
+              </button>
+            </div>
+          </div>
+        );
+      };
+
+      return (
+        <div className="py-12">
+          <div className="bg-white rounded-xl shadow-lg min-h-[600px] mx-4 md:mx-auto md:max-w-4xl">
+            {currentScreen === 0 && <IntroScreen />}
+            {currentScreen > 0 && currentScreen <= questions.length && (
+              <QuestionScreen questionIndex={currentScreen - 1} />
+            )}
+            {currentScreen === questions.length + 1 && <ResultsScreen />}
+
+            <div className="border-t border-gray-200 p-6 flex justify-between items-center">
+              {currentScreen > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setCurrentScreen(currentScreen - 1)}
+                  className="inline-flex items-center px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+                >
+                  <IconChevronLeft className="w-5 h-5 mr-1" />
+                  Back
+                </button>
+              ) : (
+                <span />
+              )}
+
+              {currentScreen < questions.length + 1 && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentScreen(currentScreen + 1)}
+                  disabled={!canProceed()}
+                  className={
+                    "ml-auto inline-flex items-center px-6 py-2 rounded-lg transition-colors " +
+                    (canProceed()
+                      ? "bg-blue-600 text-white hover:bg-blue-700"
+                      : "bg-gray-300 text-gray-500 cursor-not-allowed")
+                  }
+                >
+                  {currentScreen === questions.length ? "See Results" : "Next"}
+                  <IconChevronRight className="w-5 h-5 ml-1" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="max-w-4xl mx-auto px-4 mt-6 text-xs text-gray-500">
+            <p>
+              Tip: On the results screen, use <strong>Print / Save as PDF</strong> and pick “Save as PDF” in your browser.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<DevelopmentHeatQuiz />);
+  </script>
+</body>
+</html>
